@@ -1,1 +1,0 @@
-# RecruitPro CRM - App Package

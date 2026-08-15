@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique
+  email        String        @unique
+  passwordHash String
+  fullName     String
+  role         String        @default("recruiter") // "admin", "recruiter", "manager"
+  phone        String?
+  isActive     Boolean       @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  recruiterProfile Recruiter?
+  activityLogs     ActivityLog[]
+  notifications    Notification[]
+}
+
+model Recruiter {
+  id             Int         @id @default(autoincrement())
+  userId         Int         @unique
+  employeeId     String?     @unique
+  department     String?
+  specialization String?
+  targetMonthly  Int         @default(0)
+  joiningDate    DateTime?
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidates Candidate[]
+}
+
+model Company {
+  id               Int         @id @default(autoincrement())
+  name             String      @unique
+  industry         String?
+  contactPerson    String?
+  contactEmail     String?
+  contactPhone     String?
+  address          String?
+  website          String?
+  paymentTermsDays Int         @default(90)
+  isActive         Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  candidates Candidate[]
+  payments   Payment[]
+}
+
+model Candidate {
+  id                  Int       @id @default(autoincrement())
+  candidateId         String    @unique
+  name                String
+  phone               String
+  alternatePhone      String?
+  email               String?
+  companyId           Int?
+  recruiterId         Int?
+  designation         String?
+  ctc                 Float     @default(0)
+
+  // Dates
+  selectionDate       DateTime?
+  joiningDate         DateTime?
+  expectedJoiningDate DateTime?
+
+  // Status & Milestones
+  status              String    @default("Selected") // Interview Scheduled, Selected, Joined, Completed 30 Days, Completed 60 Days, Completed 90 Days, Payment Pending, Payment Received, Drop
+  paymentStatus       String    @default("Pending")  // Pending, Invoiced, Received, Overdue
+  paymentAmount       Float     @default(0)
+  paymentReceivedDate DateTime?
+  invoiceNumber       String?
+  invoiceDate         DateTime?
+
+  // Tracking
+  daysCompleted       Int       @default(0)
+  is90DayEligible     Boolean   @default(false)
+  dropReason          String?
+  resumePath          String?
+  notes               String?
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  company       Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  recruiter     Recruiter?          @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  payments      Payment[]
+  notifications Notification[]
+  timeline      CandidateTimeline[]
+  activityLogs  ActivityLog[]
+}
+
+model Payment {
+  id            Int       @id @default(autoincrement())
+  paymentRef    String    @unique
+  candidateId   Int?
+  companyId     Int?
+  amount        Float     @default(0)
+  status        String    @default("Pending") // Pending, Invoiced, Received, Overdue
+  dueDate       DateTime?
+  receivedDate  DateTime?
+  invoiceNumber String?
+  invoiceDate   DateTime?
+  paymentMode   String?
+  transactionId String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  candidate Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  company   Company?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  candidateId Int?
+  type        String   @default("general") // 30_days, 60_days, 90_days, payment_due, payment_overdue, general
+  title       String
+  message     String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidate Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+}
+
+model CandidateTimeline {
+  id          Int      @id @default(autoincrement())
+  candidateId Int
+  eventType   String
+  eventDate   DateTime @default(now())
+  title       String
+  description String?
+  performedBy String?
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  candidateId Int?
+  action      String
+  entityType  String?
+  entityId    Int?
+  details     String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  candidate Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+}
